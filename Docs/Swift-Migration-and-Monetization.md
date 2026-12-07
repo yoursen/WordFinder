@@ -12,7 +12,8 @@ _Analysis of the `WordFinder` .NET MAUI app (v1.4.2, bundle `com.seniuk.wordfind
 | **Estimated effort** | About **3–5 weeks** for one iOS developer to reach feature parity (SwiftUI + StoreKit 2), plus about 1 week of QA and App Store migration work. |
 | **Biggest catch** | **Swift is iOS-only.** The app also ships on Google Play. You need to decide what happens to Android (see §3.1). |
 | **Must not break** | Existing users' **Pro purchase**, **scores**, and **word progress**. Keep the same bundle ID and product ID, and read the old data on first launch (see §4.5). |
-| **Biggest monetization gap** | Only **one non-consumable** product. It's shown in 3 low-traffic places, with **no price, no paywall screen, no trial, and no analytics**. Hint limits almost never kick in, so there's no friction to make people upgrade. |
+| **Business model** | **A single one-time payment** (the existing Premium purchase). No subscriptions, no consumables. Premium unlocks everything, including all future words and features (see §5.2). |
+| **Biggest monetization gap** | Only **one non-consumable** product. It's a good product, but it's shown in 3 low-traffic places, with **no price, no paywall screen, and no analytics**. Hint limits almost never kick in, so there's no friction to make people upgrade. |
 
 ---
 
@@ -79,7 +80,7 @@ Notes:
 | **C. Swift + Kotlin Multiplatform shared core** | Share `WordFitter`, the DB layer, and hint rules in Kotlin. Native UI on each platform. | One copy of the game logic | Extra tooling complexity for a small app |
 | **D. Swift + Skip (skip.tools)** | Write SwiftUI and transpile it to Compose for Android | One Swift codebase | Young ecosystem. StoreKit/Billing bridging needs care. |
 
-**Recommendation:** go with **A now and B later**. The game logic is under 700 lines, so duplicating it is cheap. Most App Store revenue for word games comes from iOS, and that's where StoreKit 2 subscriptions, widgets, and Game Center pay off most. Revisit Android when the iOS app shows better conversion.
+**Recommendation:** go with **A now and B later**. The game logic is under 700 lines, so duplicating it is cheap. Most App Store revenue for word games comes from iOS, and that's where StoreKit 2, widgets, and Game Center pay off most. Revisit Android when the iOS app shows better conversion.
 
 ### 3.2 Technology mapping
 
@@ -145,7 +146,7 @@ final class StoreService {
     }
 
     func loadProducts() async {
-        products = (try? await Product.products(for: [Self.premiumID /*, subscriptions, packs */])) ?? []
+        products = (try? await Product.products(for: [Self.premiumID])) ?? []
     }
 
     func purchase(_ product: Product) async throws {
@@ -250,34 +251,47 @@ MAUI on iOS stores:
 | # | Change | Why |
 |---|---|---|
 | 1 | **Show the localized price** on every buy button (`product.displayPrice`) | A buy button with no price hurts conversion. Users are unsure what tapping it does. |
-| 2 | **A real paywall screen** instead of an inline text block: a benefits list (✓ 583 more words ✓ unlimited hints ✓ all categories ✓ no ads ✓ future packs), a hero image, the price, Restore, Terms/Privacy | Standard practice. Usually raises conversion several-fold over a plain inline button. |
+| 2 | **A real paywall screen** instead of an inline text block: a benefits list (✓ 583 more words ✓ unlimited hints ✓ all categories ✓ no ads ✓ all future words and updates, free), a hero image, the price, Restore, Terms/Privacy | Standard practice. Usually raises conversion several-fold over a plain inline button. |
 | 3 | **Show the offer at high-intent moments:** <br>• when the player runs out of hints on a word ("Unlock 5 hints per word") <br>• after a **new best score** <br>• at 50% / 80% / 100% of free words answered (progress bar "82 / 100 free words") <br>• when a locked category is tapped (after categories are added, see §6) | Today the offer only appears on screens users rarely visit |
 | 4 | **Soft paywall after onboarding** (dismissible) on the 2nd or 3rd session, not the first | Lets users enjoy the game first, then pitches while they're engaged |
 | 5 | **Tighten the free tier:** e.g. 5 free hints/day (from 20) and 2 per word (from 3). Keep "always at least 1". | 20/day rarely runs out, so free players never feel a reason to upgrade |
 | 6 | **Surface errors and pending states** (Ask to Buy, network) instead of `catch {}` | Fixes silent failures that look like a broken button |
 | 7 | **Analytics:** track `paywall_shown(source)`, `purchase_started`, `purchase_succeeded`, `purchase_failed(reason)`, `hints_exhausted`, `free_words_exhausted` (TelemetryDeck, Firebase, or PostHog) | You can't improve what you don't measure |
-| 8 | **App Store promoted in-app purchase** and **win-back offers** (StoreKit 2) | Free discovery surface on the product page |
+| 8 | **App Store promoted in-app purchase** for Premium, and **Family Sharing** turned on for it | Free discovery surface on the product page. Family Sharing is a selling point for parents. |
 
-### 5.2 Expand the product catalog
+### 5.2 Single payment: one Premium purchase that unlocks everything
 
-The current catalog has a single item, which caps revenue per user. Suggested lineup:
+The business model stays a **single one-time payment**: the existing non-consumable `com.seniuk.wordfinder.premium`. There are no subscriptions, hint packs or paid word packs. With only one product, revenue grows through **more players buying** and a **price that rises as the app gets bigger**, not through more purchases per player.
 
-| Product | Type | Example price | Contents |
-|---|---|---|---|
-| **Premium (lifetime)** (existing ID) | Non-consumable | $4.99 | Everything Pro today, plus all current categories. Keep it for users who dislike subscriptions. |
-| **Word Finder Plus** | Auto-renewable subscription (monthly / yearly + **7-day free trial**) | $1.99/mo · $9.99/yr | Everything in Premium **plus**: monthly new word packs, Daily Challenge archive, unlimited "Reveal", custom word lists, iCloud sync, cosmetic themes, ad-free |
-| **Hint packs** | Consumable | $0.99 / 25 · $2.99 / 100 | For free players who won't subscribe |
-| **Themed word packs** | Non-consumable | $1.99 each | e.g. "Movies & TV", "Science", "Geography Pro", "Kids", "IELTS/TOEFL vocabulary", "Ukrainian ↔ English learning" |
-| **Cosmetic themes** | Non-consumable | $0.99–1.99 | Tile skins, backgrounds, sound packs |
-| **Tip jar / Supporter** | Consumable | $0.99–4.99 | Common for indie games and well received |
+**What Premium includes:**
 
-Grandfather existing Premium owners: they keep everything they paid for and get a "Founder" badge. That protects reviews.
+| Free | Premium (one payment) |
+|---|---|
+| About 200 words per language (see §6.7) | All words, about 2,500 per language at launch, growing to about 5,000 |
+| 5 hints/day, 2 per word (at least 1 always) | Unlimited hints/day, 5 per word, plus "easier clue" (§6.6) |
+| 3–5 categories, Easy and Medium | All categories and difficulties, 4×4 / 6×6 grids |
+| Today's Daily Challenge | Daily Challenge archive |
+| Standard theme | All themes and tile skins |
+| Ads (only if you add them, see §5.3) | No ads |
+| | **All future words, languages and features, at no extra cost** |
 
-### 5.3 Rewarded ads (optional second revenue line)
+The last row is the key promise: "**Buy once, everything forever.**" It answers the main worry people have about a one-time purchase (that it won't be maintained), and it reads well in reviews.
 
-- A **rewarded video for +1 hint or +30 s** in timed modes. It's opt-in only and never interrupts play.
-- An occasional interstitial between games for free users, removed by any purchase. Adding "Remove ads" as a purchase benefit tends to lift IAP conversion on its own.
-- Use AdMob or AppLovin MAX with ATT handled properly. Skip this if you want a premium, ad-free brand. The subscription model can work without ads.
+**Pricing:**
+- **Show the price on every button**, using `product.displayPrice`.
+- **Raise the price as content grows.** For example, $2.99 for the 2.0 launch, $4.99 once there are 2,500+ words, and $5.99–7.99 when more languages arrive. Say so in the paywall ("Price goes up as new words are added; you keep everything you've bought").
+- **Run sales with scheduled price changes** in App Store Connect: launch week, holidays, and Ukrainian Independence Day for the UA audience. A "-50%" banner on the paywall works well.
+- **Regional pricing:** App Store Connect sets prices for other countries automatically from your base price. Check the Ukraine price separately, because a lower local price may convert much better there.
+- **Turn on Family Sharing** for Premium.
+- **Existing buyers** keep everything and get a "Founder" badge. That protects reviews.
+
+### 5.3 Rewarded ads (optional, not a payment)
+
+Ads don't conflict with the single-payment model. They earn from players who never buy, and **removing them is one more reason to buy Premium**.
+
+- A **rewarded video for +1 hint or +30 s** in timed modes. It's opt-in only and never interrupts play. Without paid hint packs, this is how free players get extra hints.
+- An occasional interstitial between games for free users. Premium removes it.
+- Use AdMob or AppLovin MAX with ATT handled properly. Skip ads entirely if you want a premium, ad-free brand. In that case conversion relies on the paywall triggers in §5.1.
 
 ---
 
@@ -289,8 +303,8 @@ Retention comes first because a player has to come back several times before buy
 
 | Feature | Description | Monetization link |
 |---|---|---|
-| **Daily Challenge** | The same 5 words for everyone each day, with a shareable result card ("WordFinder #312 🟩🟩🟨⬜🟩 1:42") | Viral growth. The archive of past days is Plus-only. |
-| **Streaks** | A day streak with a flame icon. A "streak freeze" can be bought or comes with Plus. | Consumable or subscription perk |
+| **Daily Challenge** | The same 5 words for everyone each day, with a shareable result card ("WordFinder #312 🟩🟩🟨⬜🟩 1:42") | Viral growth. The archive of past days is Premium. |
+| **Streaks** | A day streak with a flame icon. Premium includes one "streak freeze" a week. | Premium perk |
 | **Category selection** (already "planned" in the README) | Choose Animals, Travel, Sport… The data already has `CategoryId`. | Free: 3–5 categories. Others locked, which gives a natural paywall trigger. |
 | **Difficulty selection** | Use the existing, unused `Complexity` column: Easy / Medium / Hard, plus **grid sizes 4×4 / 5×5 / 6×6** | Hard and 6×6 are Pro |
 | **Progression and levels** | XP per word, level-ups, unlocking categories by playing (free) or instantly (Pro) | Classic "pay to skip" |
@@ -301,7 +315,7 @@ Retention comes first because a player has to come back several times before buy
 ### 6.2 Gameplay depth
 
 - **New modes:** *Survival* (each correct word adds +10 s), *Zen* (no timer, no score), *Blitz 60 s*, *Multi-word grid* (find 3 hidden words in one grid).
-- **Better hints:** "reveal first letter", "highlight one correct tile", "remove 5 wrong tiles". Each has a different cost, which makes hint packs worth buying.
+- **Better hints:** "reveal first letter", "highlight one correct tile", "remove 5 wrong tiles". Each costs a different number of hints, so unlimited hints in Premium are worth more.
 - **Star rating per word** (no hints = 3★), with replay value for completionists.
 - **Swipe-to-select** along the path in addition to tapping. It feels better on iOS and suits the connected-path structure `WordFitter` already builds.
 - **Fix the "new record" celebration** (bug #4) and add confetti and haptics. Players who feel good are more receptive to an offer.
@@ -311,10 +325,10 @@ Retention comes first because a player has to come back several times before buy
 The game already has **bilingual EN/UA content with descriptions**. That's an opportunity in the language-learning space:
 
 - **Learning mode:** show the word's translation in the other language after solving it, and keep a "My vocabulary" list for review.
-- **More languages:** Polish, German, Spanish, French. The schema already supports per-language tables (`_xx_XX`). Each new language could be a paid pack, or included in Plus.
-- **Custom word lists** (already mentioned in the README): teachers or parents type their own words and descriptions and share them by link or QR code. This is Plus-only, and teachers are a good audience for subscriptions.
-- **Remote content updates:** ship new packs from a CDN or CloudKit instead of bundling them in the app binary. That lets you launch monthly packs without an app update, which is what makes a subscription worth keeping.
-- **AI-generated descriptions/hints** (server-side, cached), for richer clues or a "give me an easier description" option. This could be a Plus perk.
+- **More languages:** Polish, German, Spanish, French. The schema already supports per-language tables (`_xx_XX`). Each new language is included in Premium at no extra cost, which is a good moment to raise the price.
+- **Custom word lists** (already mentioned in the README): teachers or parents type their own words and descriptions and share them by link or QR code. This is a Premium feature. Teachers and parents are a good audience for it.
+- **Remote content updates:** ship new words from a CDN or CloudKit instead of bundling them in the app binary. That lets you add new words without an app update and keeps the "everything forever" promise visible. Show a "New words added" banner when content arrives.
+- **AI-generated descriptions/hints** (server-side, cached), for richer clues or a "give me an easier description" option. This could be a Premium perk.
 
 ### 6.4 Social and virality
 
@@ -346,10 +360,10 @@ The dictionary content (Oxford and others) is licensed to Apple, so it can't be 
 
 | Option | When to use | Notes |
 |---|---|---|
-| **1. LLM, generated before release and reviewed by hand** (recommended) | All bundled words and new word packs | Cheap, high quality, works offline, covers EN + UA. Store the results in `Words.db` and spot-check them. |
+| **1. LLM, generated before release and reviewed by hand** (recommended) | All bundled words and new word updates | Cheap, high quality, works offline, covers EN + UA. Store the results in `Words.db` and spot-check them. |
 | **2. Apple Foundation Models framework** (iOS 26+, on-device) | Optional runtime extra, such as an "easier clue" button | Free and offline, but only on phones with Apple Intelligence (iPhone 15 Pro and newer, switched on). Ukrainian support is doubtful. Always fall back to the stored clue. |
 | **3. Open dictionaries** (English WordNet; Wiktionary for UA) | Source material to feed into option 1 | WordNet has a permissive license. Wiktionary's CC BY-SA requires attribution and sharing under the same license. Rewrite the definitions into clues. |
-| **4. Server-side LLM with caching** | Players' custom word lists (Plus feature) | Needs a small backend and costs a little per word |
+| **4. Server-side LLM with caching** | Players' custom word lists (Premium feature) | Needs a small backend and costs a little per word |
 
 **Sketch of the generation pipeline (option 1):**
 
@@ -386,18 +400,42 @@ func easierClue(for word: String, language: String) async -> String? {
 }
 ```
 
+### 6.7 How many words the app should have
+
+**How fast players use up words** (estimate, not measured data; check it against analytics): a word takes about 15–25 s, so a game uses about 5–8 words (2 min), 12–20 (5 min) or 25–40 (10 min). A keen player who plays 2–3 games a day uses about **30–50 words a day**. At that pace the current 100 free words last 2–4 days, and all 683 words last about 2–3 weeks. After that words repeat, and for someone who paid once, that feels like the app is finished.
+
+**Targets per language:**
+
+| Pool | Words | Why |
+|---|---|---|
+| **Free** | about **200** (now 100) | About a week of play: long enough to get hooked, and the "free words running out" offer still comes at the right moment |
+| **Premium at 2.0 launch** | about **2,500** | About 2–3 months of daily play before repeats |
+| **Free updates for Premium** | **+150–300 words** every 1–2 months, up to about **5,000** | Keeps the "everything forever" promise and supports price increases (§5.2) |
+| **Daily Challenge** | 5 a day, about **1,800 a year**, a separate pool | Everyone gets the same words, so they shouldn't be words the player has already seen |
+| **Per category** | at least **50–80** | Picking a category needs enough depth. Most categories have about 20–25 now, and some Ukrainian ones have only 1–3. |
+| **Difficulty mix** | about 30% Easy / 40% Medium / 30% Hard | Matches the current mix and makes a difficulty setting work |
+
+For example, 30 categories × 80 words ≈ 2,400 words.
+
+**Word length:** the 5×5 grid has only 25 cells. Long words (up to 15 letters in English and 18 in Ukrainian today) leave little room for decoy letters and make the puzzle easy. Keep words at **4–10 letters on 5×5**, and use longer words in the 6×6 mode.
+
+**Quality beats quantity:** players know only a few thousand everyday nouns, so going past about 5,000 means obscure words that feel unfair. Make content last in other ways:
+- **Let words come back after a while**, for example after 60 days, and bring back missed words sooner.
+- **Write several clues per word** (§6.6), so a repeated word feels new.
+- **Use other modes**: grid sizes, Survival and Blitz all get more play out of the same words.
+
 ---
 
 ## 7. Suggested roadmap
 
 | Release | Contents | Target KPI |
 |---|---|---|
-| **2.0: Swift parity** | Native rewrite, StoreKit 2, bug fixes, data migration, **paywall with price**, analytics | Crash-free ≥ 99.5%, no Pro-entitlement regressions |
-| **2.1: Conversion** | Paywall triggers at intent moments, tighter hint economy, hint packs, free-word progress bar, new-record celebration | Paywall-view → purchase ≥ 3–5% |
+| **2.0: Swift parity** | Native rewrite, StoreKit 2, bug fixes, data migration, **paywall with price**, analytics, about 2,500 words per language | Crash-free ≥ 99.5%, no Pro-entitlement regressions |
+| **2.1: Conversion** | Paywall triggers at intent moments, tighter free hint limits, free-word progress bar, new-record celebration, 200 free words | Paywall-view → purchase ≥ 3–5% |
 | **2.2: Retention** | Daily Challenge with share card, streaks, local notifications, Game Center | D1 ≥ 35%, D7 ≥ 15% |
-| **2.3: Content** | Category and difficulty selection, 4×4/6×6 grids, 2 themed packs | ARPPU ↑ |
-| **2.4: Subscription** | Word Finder Plus (trial), remote content packs, iCloud sync, widgets | Trial → paid ≥ 30–40% |
-| **2.5+** | More languages, learning mode, custom lists, duels, optional rewarded ads | LTV ↑, organic installs ↑ |
+| **2.3: Content** | Category and difficulty selection, 4×4/6×6 grids, new words (free for Premium), first price increase | Install → Premium ↑ |
+| **2.4: Platform** | Remote content updates, iCloud sync, widgets, themes | D30 retention ↑ |
+| **2.5+** | More languages, learning mode, custom lists, duels, optional rewarded ads | Install → Premium ↑, organic installs ↑ |
 
 ---
 
@@ -405,4 +443,4 @@ func easierClue(for word: String, language: String) async -> String? {
 
 - **The migration is feasible and low-risk.** The codebase is small and cleanly layered (Model / ViewModel / View). The bundled SQLite DB and preference keys can be reused, and StoreKit 2 picks up existing purchases automatically. The main strategic question is Android.
 - **The rewrite is a chance to fix** about 9 real bugs, including grid-generation randomness and the record detection that never fires.
-- **For revenue, the order is:** first show the price and put the offer where intent is high, then make the free tier create real friction, then add retention loops (daily challenge, streaks), and finally a subscription backed by a steady stream of new content packs. The data model (categories, complexity, multi-language tables) already supports most of this.
+- **For revenue, the order is:** first show the price and put the offer where intent is high, then make the free tier create real friction, then add retention loops (daily challenge, streaks), and keep adding words and features that Premium owners get for free, raising the price as the app grows. All of this works with the single one-time payment. The data model (categories, complexity, multi-language tables) already supports most of this.
