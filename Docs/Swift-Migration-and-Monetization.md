@@ -13,7 +13,7 @@ _Analysis of the `WordFinder` .NET MAUI app (v1.4.2, bundle `com.seniuk.wordfind
 | **Biggest catch** | **Swift is iOS-only.** The app also ships on Google Play. You need to decide what happens to Android (see §3.1). |
 | **Must not break** | Existing users' **Pro purchase**, **scores**, and **word progress**. Keep the same bundle ID and product ID, and read the old data on first launch (see §4.5). |
 | **Business model** | **A single one-time payment** (the existing Premium purchase). No subscriptions, no consumables. Premium unlocks everything, including all future words and features (see §5.2). |
-| **Biggest monetization gap** | Only **one non-consumable** product. It's a good product, but it's shown in 3 low-traffic places, with **no price, no paywall screen, and no analytics**. Hint limits almost never kick in, so there's no friction to make people upgrade. |
+| **Biggest monetization gap** | The Premium purchase is shown in only 3 low-traffic places, with **no price, no paywall screen, and no analytics**. Hint limits almost never kick in, so there's no friction to make people upgrade. |
 
 ---
 
