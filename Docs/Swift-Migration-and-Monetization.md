@@ -330,6 +330,62 @@ The game already has **bilingual EN/UA content with descriptions**. That's an op
 - App Intents and Shortcuts ("Start a 2-minute game").
 - Live Activity for the current streak or daily challenge countdown.
 
+### 6.6 Generating word descriptions (and what the iPhone dictionary can do)
+
+**Can the iPhone's built-in dictionary write the clues?** No. iOS has no public API that returns definition text:
+
+| API | What it does | Useful for |
+|---|---|---|
+| `UIReferenceLibraryViewController(term:)` | Opens Apple's own dictionary screen for a word. The app can't read what it shows. | A **"Look it up" button** after a word is solved (learning mode) |
+| `UIReferenceLibraryViewController.dictionaryHasDefinition(forTerm:)` | Returns only whether the dictionary has the word | **Checking custom word lists**, together with `UITextChecker` for typos |
+| `DCSCopyTextDefinition` | Returns definition text, but on **macOS only** | Not available on iOS |
+
+The dictionary content (Oxford and others) is licensed to Apple, so it can't be copied into the app. Dictionary definitions also make poor clues: they often contain the word or its root, and they're written to define, not to be a fair puzzle.
+
+**Recommended ways to get descriptions:**
+
+| Option | When to use | Notes |
+|---|---|---|
+| **1. LLM, generated before release and reviewed by hand** (recommended) | All bundled words and new word packs | Cheap, high quality, works offline, covers EN + UA. Store the results in `Words.db` and spot-check them. |
+| **2. Apple Foundation Models framework** (iOS 26+, on-device) | Optional runtime extra, such as an "easier clue" button | Free and offline, but only on phones with Apple Intelligence (iPhone 15 Pro and newer, switched on). Ukrainian support is doubtful. Always fall back to the stored clue. |
+| **3. Open dictionaries** (English WordNet; Wiktionary for UA) | Source material to feed into option 1 | WordNet has a permissive license. Wiktionary's CC BY-SA requires attribution and sharing under the same license. Rewrite the definitions into clues. |
+| **4. Server-side LLM with caching** | Players' custom word lists (Plus feature) | Needs a small backend and costs a little per word |
+
+**Sketch of the generation pipeline (option 1):**
+
+```text
+Prompt (per word, per language):
+  Write a short clue (max 12 words) for the {language} word "{word}".
+  Category: {category}. Difficulty: {Easy|Medium|Hard}.
+  Rules: never use the word itself, its root, or a translation of it;
+  no letter counts; plain language suitable for all ages.
+  Return JSON: {"clue": "...", "easier_clue": "..."}
+```
+
+Run checks on each result before saving it:
+- reject the clue if it contains the word or its root (lowercase both, then compare stems or the first N letters)
+- reject clues over the length limit
+- flag a random 5–10% of clues for manual review, plus every clue in the Ukrainian categories that have only 1–3 words
+
+Store `easier_clue` in a new column. It becomes a cheap hint type ("Get an easier clue") for the hint economy in §5.
+
+**On-device extra clue (option 2), sketch:**
+
+```swift
+import FoundationModels
+
+func easierClue(for word: String, language: String) async -> String? {
+    guard SystemLanguageModel.default.isAvailable else { return nil }   // fall back to stored clue
+    let session = LanguageModelSession(instructions:
+        "You write short, kid-friendly word-game clues. Never reveal the word or its root.")
+    let response = try? await session.respond(to:
+        "Give an easy one-sentence clue in \(language) for the word \"\(word)\".")
+    guard let clue = response?.content,
+          !clue.localizedCaseInsensitiveContains(word) else { return nil }
+    return clue
+}
+```
+
 ---
 
 ## 7. Suggested roadmap
